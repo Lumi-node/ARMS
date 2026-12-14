@@ -1,13 +1,13 @@
 [package]
 name = "arms-core"
-version = "0.1.0"
+version = "0.1.2"
 edition = "2021"
 authors = ["Automate Capture LLC <research@automate-capture.com>"]
-description = "ARMS: Attention Reasoning Memory Store - A spatial memory fabric for AI. Position IS relationship."
+description = "Stores vectors, such as a model's hidden states, each with attached data, and returns the stored vectors nearest a query. In-memory, exact search. Research prototype."
 license = "MIT"
-repository = "https://github.com/automate-capture/arms"
-homepage = "https://research.automate-capture.com/arms"
-documentation = "https://docs.rs/arms"
+repository = "https://github.com/Lumi-node/ARMS"
+homepage = "https://github.com/Lumi-node/ARMS"
+documentation = "https://docs.rs/arms-core"
 readme = "README.md"
 keywords = ["memory", "spatial-database", "ai", "embeddings", "vector-search"]
 categories = ["database", "science", "algorithms"]
@@ -18,6 +18,8 @@ exclude = [
     ".claude/",
     "paper/",
     "images/",
+    "docs/",
+    ".github/",
     ".env",
 ]
 
