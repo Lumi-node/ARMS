@@ -21,6 +21,15 @@ pub trait Proximity: Send + Sync {
 
     /// Name of this proximity function (for debugging/config)
     fn name(&self) -> &'static str;
+
+    /// Whether a higher score means nearer.
+    ///
+    /// `true` for similarities (`Cosine`, `DotProduct`), `false` for distances
+    /// (`Euclidean`, `EuclideanSquared`, `Manhattan`). The default is `true`; a
+    /// distance must override it so that `Arms` ranks the smallest score first.
+    fn higher_is_nearer(&self) -> bool {
+        true
+    }
 }
 
 // ============================================================================
@@ -97,6 +106,10 @@ impl Proximity for Euclidean {
     fn name(&self) -> &'static str {
         "euclidean"
     }
+
+    fn higher_is_nearer(&self) -> bool {
+        false
+    }
 }
 
 /// Squared Euclidean distance
@@ -123,6 +136,10 @@ impl Proximity for EuclideanSquared {
 
     fn name(&self) -> &'static str {
         "euclidean_squared"
+    }
+
+    fn higher_is_nearer(&self) -> bool {
+        false
     }
 }
 
@@ -179,6 +196,10 @@ impl Proximity for Manhattan {
 
     fn name(&self) -> &'static str {
         "manhattan"
+    }
+
+    fn higher_is_nearer(&self) -> bool {
+        false
     }
 }
 
@@ -257,5 +278,14 @@ mod tests {
         let a = Point::new(vec![1.0, 2.0]);
         let b = Point::new(vec![1.0, 2.0, 3.0]);
         Cosine.proximity(&a, &b);
+    }
+
+    #[test]
+    fn test_higher_is_nearer() {
+        assert!(Cosine.higher_is_nearer());
+        assert!(DotProduct.higher_is_nearer());
+        assert!(!Euclidean.higher_is_nearer());
+        assert!(!EuclideanSquared.higher_is_nearer());
+        assert!(!Manhattan.higher_is_nearer());
     }
 }

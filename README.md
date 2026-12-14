@@ -96,22 +96,13 @@ Three things the table does not show:
 - **The data is opaque bytes.** A `Blob` holds whatever you give it (text, tensor bytes, a
   serialised state) and ARMS never reads it. Make one with `Blob::from_str`, `Blob::new`
   (from a `Vec<u8>`), or `.into()` from a `Vec<u8>`, `&str` or `String`.
-- **`Arms::new` treats a higher score as nearer.** That is right for `Cosine` (the default)
-  and `DotProduct`. With a distance such as `Euclidean`, `Arms::new` returns the farthest
-  points first. For a distance, build the index yourself and tell it that lower is nearer:
-
-```rust
-use std::sync::Arc;
-
-use arms::adapters::index::FlatIndex;
-use arms::adapters::storage::MemoryStorage;
-use arms::{Arms, ArmsConfig, Euclidean};
-
-let config = ArmsConfig::new(2).with_proximity(Euclidean).with_normalize(false);
-let storage = Box::new(MemoryStorage::new(2));
-let index = Box::new(FlatIndex::new(2, Arc::new(Euclidean), false)); // false: lower is nearer
-let mut arms = Arms::with_adapters(config, storage, index);
-```
+- **`Arms::new` ranks by the proximity's direction.** Each proximity type says whether a
+  higher score is nearer (`higher_is_nearer()`). `Cosine` and `DotProduct` rank the
+  highest score first; `Euclidean`, `EuclideanSquared` and `Manhattan` rank the lowest
+  first, so `near` returns the closest points first with any of them. Up to version 0.1.1,
+  `Arms::new` ranked every measure highest first, so a distance returned the farthest
+  points first; see the [changelog](CHANGELOG.md). A custom `Proximity` that is a distance
+  must override `higher_is_nearer` to return `false`.
 
 ### Why store the state itself
 
@@ -165,7 +156,7 @@ Documentation for the published version: [docs.rs/arms-core](https://docs.rs/arm
 | `remove(id)`, `contains(id)`, `len()`, `is_empty()` | Manage what is stored |
 | `near(&query, k)` | The k nearest points as `SearchResult { id, score }`, best first |
 | `near_with_data(&query, k)` | The same, with each `PlacedPoint` and its score |
-| `within(&query, threshold)` | Every point that scores at least `threshold` (at most, for an index told that lower is nearer) |
+| `within(&query, threshold)` | Every point that scores at least `threshold` (at most, for a distance measure) |
 | `merge(&points)` | Combine points with the configured `Merge` |
 | `proximity(&a, &b)` | Score two points with the configured `Proximity` |
 | `size_bytes()` | Estimated size of what is stored |
@@ -180,8 +171,8 @@ Documentation for the published version: [docs.rs/arms-core](https://docs.rs/arm
 | `EuclideanSquared` | Squared straight-line distance | Lower | `arms::core::proximity::EuclideanSquared` |
 | `Manhattan` | Sum of absolute differences | Lower | `arms::core::proximity::Manhattan` |
 
-Set one with `ArmsConfig::new(n).with_proximity(...)`. For the ones where lower is nearer,
-see the note under [the five primitives](#the-five-primitives).
+Set one with `ArmsConfig::new(n).with_proximity(...)`. `Arms::new` ranks a distance lowest first; see
+[the five primitives](#the-five-primitives).
 
 ### Merge functions
 
@@ -228,7 +219,9 @@ An HNSW index adapter is also planned (`src/adapters/index/mod.rs`).
 **ARMS: A Spatial Memory Fabric for AI Systems**, Andrew Young, January 2026:
 [`paper/ARMS_Spatial_Memory_Young_2026.pdf`](https://github.com/Lumi-node/ARMS/blob/master/paper/ARMS_Spatial_Memory_Young_2026.pdf)
 (46 MB). It sets out the five primitives and the design argument above, and compares ARMS
-with the hippocampus.
+with the hippocampus. The PDF has no source in this repository, so it could not be
+corrected; [`paper/CORRECTIONS.md`](https://github.com/Lumi-node/ARMS/blob/master/paper/CORRECTIONS.md)
+lists the statements in it that the code or this repository does not support.
 
 ## License
 

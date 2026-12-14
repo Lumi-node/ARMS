@@ -39,19 +39,19 @@
 //!
 //! ## Quick Start
 //!
-//! ```rust,ignore
-//! use arms::{Arms, ArmsConfig, Point};
+//! ```rust
+//! use arms::{Arms, ArmsConfig, Blob, Point};
 //!
-//! // Create ARMS with default config (768 dimensions)
-//! let mut arms = Arms::new(ArmsConfig::default());
+//! // A space of 3-dimensional points (use your model's hidden size in practice).
+//! let mut arms = Arms::new(ArmsConfig::new(3));
 //!
-//! // Place a point in the space
-//! let point = Point::new(vec![0.1; 768]);
-//! let id = arms.place(point, b"my data".to_vec());
+//! // Place a point with its data.
+//! let id = arms.place(Point::new(vec![1.0, 0.0, 0.0]), Blob::from_str("my data")).unwrap();
 //!
-//! // Find nearby points
-//! let query = Point::new(vec![0.1; 768]);
-//! let neighbors = arms.near(&query, 5);
+//! // Find the nearest stored points.
+//! let query = Point::new(vec![0.9, 0.1, 0.0]);
+//! let neighbors = arms.near(&query, 5).unwrap();
+//! assert_eq!(neighbors[0].id, id);
 //! ```
 
 // ============================================================================

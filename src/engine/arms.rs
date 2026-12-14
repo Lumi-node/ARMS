@@ -32,14 +32,15 @@ pub struct Arms {
 impl Arms {
     /// Create a new ARMS instance with default adapters
     ///
-    /// Uses MemoryStorage and FlatIndex.
-    /// For production, use `Arms::with_adapters` with appropriate backends.
+    /// Uses MemoryStorage and FlatIndex. The index ranks by the configured
+    /// proximity's `higher_is_nearer()`, so distances return the smallest first.
+    /// For other backends, use `Arms::with_adapters`.
     pub fn new(config: ArmsConfig) -> Self {
         let storage = Box::new(MemoryStorage::new(config.dimensionality));
         let index = Box::new(FlatIndex::new(
             config.dimensionality,
             config.proximity.clone(),
-            true, // Assuming cosine-like similarity by default
+            config.proximity.higher_is_nearer(),
         ));
 
         Self {
@@ -143,8 +144,12 @@ impl Arms {
 
     /// Clear all points
     pub fn clear(&mut self) {
+        // Remove every id from the index first: `rebuild` does not empty it.
+        let ids: Vec<Id> = self.storage.iter().map(|p| p.id).collect();
+        for id in ids {
+            let _ = self.index.remove(id);
+        }
         self.storage.clear();
-        let _ = self.index.rebuild(); // Reset index
     }
 
     // ========================================================================
@@ -331,5 +336,51 @@ mod tests {
 
         // Should be normalized
         assert!(retrieved.point.is_normalized());
+    }
+
+    #[test]
+    fn test_arms_clear_empties_index() {
+        let mut arms = create_test_arms();
+        for i in 0..5 {
+            arms.place(Point::new(vec![1.0, i as f32, 0.0]), Blob::empty()).unwrap();
+        }
+        assert_eq!(arms.index_len(), 5);
+        arms.clear();
+        assert_eq!(arms.index_len(), 0);
+        let q = Point::new(vec![1.0, 0.0, 0.0]);
+        assert!(arms.near(&q, 5).unwrap().is_empty());
+        assert!(arms.within(&q, -1.0).unwrap().is_empty());
+        // The space is usable after a clear.
+        arms.place(Point::new(vec![0.0, 1.0, 0.0]), Blob::from_str("b")).unwrap();
+        assert_eq!(arms.near(&q, 5).unwrap().len(), 1);
+    }
+
+    fn nearest_first_for<P: crate::core::proximity::Proximity + 'static>(p: P) {
+        let mut arms = Arms::new(ArmsConfig::new(2).with_proximity(p).with_normalize(false));
+        let near = arms.place(Point::new(vec![1.0, 0.0]), Blob::from_str("near")).unwrap();
+        arms.place(Point::new(vec![4.0, 0.0]), Blob::from_str("mid")).unwrap();
+        arms.place(Point::new(vec![9.0, 0.0]), Blob::from_str("far")).unwrap();
+        let r = arms.near(&Point::new(vec![0.0, 0.0]), 1).unwrap();
+        assert_eq!(r[0].id, near);
+        let all = arms.near(&Point::new(vec![0.0, 0.0]), 3).unwrap();
+        assert!(all[0].score <= all[1].score && all[1].score <= all[2].score);
+    }
+
+    #[test]
+    fn test_arms_new_distance_measures_return_nearest_first() {
+        use crate::core::proximity::{Euclidean, EuclideanSquared, Manhattan};
+        nearest_first_for(Euclidean);
+        nearest_first_for(EuclideanSquared);
+        nearest_first_for(Manhattan);
+    }
+
+    #[test]
+    fn test_arms_new_dot_product_returns_highest_first() {
+        use crate::core::proximity::DotProduct;
+        let mut arms = Arms::new(ArmsConfig::new(2).with_proximity(DotProduct).with_normalize(false));
+        let big = arms.place(Point::new(vec![9.0, 0.0]), Blob::empty()).unwrap();
+        arms.place(Point::new(vec![1.0, 0.0]), Blob::empty()).unwrap();
+        let r = arms.near(&Point::new(vec![1.0, 0.0]), 1).unwrap();
+        assert_eq!(r[0].id, big);
     }
 }
